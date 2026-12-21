@@ -1,0 +1,25 @@
+name: Medir liquidez de los pares
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "investigacion/liquidez.py"
+      - ".github/workflows/liquidez.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  liquidez:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pandas>=2.2"
+      - name: Volumen diario promedio de septiembre a noviembre 2026
+        working-directory: investigacion
+        run: python liquidez.py --meses 2026-09 2026-10 2026-11
