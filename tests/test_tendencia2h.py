@@ -39,14 +39,14 @@ def test_entra_al_alza_cuando_empieza_la_tendencia():
     assert df.get("enter_short", pd.Series(dtype=float)).fillna(0).sum() == 0
 
 
-def test_tamano_respeta_tres_dolares_y_tope_diez():
+def test_tamano_respeta_dos_dolares_y_tope_diez():
     s, df = preparada()
     precio = float(df["close"].iloc[-1])
     x = s.leverage("SOL/USDT:USDT", None, precio, 1.0, 125.0, None, "long")
     assert 1 <= x <= 10
     margen = s.custom_stake_amount("SOL/USDT:USDT", None, precio, 30.0, 1.0, 30.0, x, None, "long")
     riesgo = margen * x * (s._dist_stop("SOL/USDT:USDT", precio) + 0.0015)
-    assert riesgo <= 3.0 + 1e-6 and margen <= 12.0
+    assert riesgo <= 2.0 + 1e-6 and margen <= 12.0
 
 
 def _trade(df, k, salidas=0):

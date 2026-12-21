@@ -72,18 +72,6 @@
       "max_volatility": 0.2
     }
   ],
-  "telegram": {
-    "enabled": false,
-    "token": "",
-    "chat_id": "",
-    "notification_settings": {
-      "status": "on",
-      "entry": "on",
-      "exit": "on",
-      "protection_trigger": "on",
-      "strategy_msg": "on"
-    }
-  },
   "bot_name": "agente-trading-binance",
   "initial_state": "running",
   "internals": {

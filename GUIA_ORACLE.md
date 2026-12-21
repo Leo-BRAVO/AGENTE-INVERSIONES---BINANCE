@@ -61,15 +61,16 @@ docker compose logs -f
 
 Para salir de los registros: `Ctrl + C` (el bot sigue corriendo).
 
-## 6. Avisos por Telegram (opcional)
+## 6. Ver cómo va
 
-1. En Telegram, abre **@BotFather**, escribe `/newbot` y sigue los pasos. Te da un **token**.
-2. Escríbele cualquier mensaje a tu bot nuevo.
-3. En el navegador abre `https://api.telegram.org/botTOKEN/getUpdates` (cambia TOKEN por el tuyo) y copia el número de `"chat":{"id": ...}`.
-4. En la máquina: `nano .env`, pon `FREQTRADE__TELEGRAM__ENABLED=true`, el token y el chat id. Guarda.
-5. `docker compose up -d` para reiniciar.
+Desde la máquina, sin abrir puertos:
 
-Comandos útiles en Telegram: `/status` (posiciones abiertas), `/profit` (resultado), `/stop` (detiene el bot).
+```
+docker compose logs --tail 100
+docker compose exec freqtrade freqtrade show-trades --db-url sqlite:////freqtrade/user_data/simulado.sqlite
+```
+
+El primero muestra lo último que hizo el bot; el segundo, las operaciones simuladas.
 
 ## 7. Cosas a saber
 
