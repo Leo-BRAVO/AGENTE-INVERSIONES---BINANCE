@@ -1,0 +1,26 @@
+name: Revisar acceso a datos de Binance
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/conectividad.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probar las direcciones que usa la prueba historica
+        run: |
+          for u in \
+            https://fapi.binance.com/fapi/v1/ping \
+            https://fapi.binance.com/fapi/v1/exchangeInfo \
+            https://api.binance.com/api/v3/ping \
+            https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-2025-11.zip \
+            https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2025-11.zip ; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$u" || echo error)
+            echo "$code $u"
+          done
