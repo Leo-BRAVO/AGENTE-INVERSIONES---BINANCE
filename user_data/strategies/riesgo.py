@@ -20,6 +20,8 @@ class Reglas:
     margen_mant: float = 0.01            # supuesto: mantenimiento + comision al liquidar
     colchon_liq: float = 0.95            # Freqtrade acerca la liquidacion 5%
     factor_liq_stop: float = 2.0         # liquidacion al menos al doble de distancia que el stop
+    correlacion_max: float = 0.8         # no abrir una moneda que se mueve casi igual a una abierta
+    correlacion_dias: int = 30
 
 
 # Consenso de agentes -> riesgo en dolares y techo de apalancamiento.
@@ -87,3 +89,25 @@ def niveles_validos(lado: str, entrada: float, stop: float, toma: float) -> bool
     if lado == "long":
         return toma > entrada > stop > 0
     return 0 < toma < entrada < stop
+
+
+def correlacion_alta(cierres_a, cierres_b, r: Reglas) -> bool:
+    """True si los retornos diarios de los ultimos dias tienen correlacion mayor al tope.
+
+    cierres_*: secuencias de precios de cierre diarios, alineadas por fecha, el ultimo al final.
+    Con menos de 10 dias en comun no se bloquea.
+    """
+    n = min(len(cierres_a), len(cierres_b), r.correlacion_dias + 1)
+    if n < 11:
+        return False
+    a = cierres_a[-n:]
+    b = cierres_b[-n:]
+    ra = [a[i] / a[i - 1] - 1 for i in range(1, n)]
+    rb = [b[i] / b[i - 1] - 1 for i in range(1, n)]
+    ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
+    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    va = sum((x - ma) ** 2 for x in ra)
+    vb = sum((y - mb) ** 2 for y in rb)
+    if va <= 0 or vb <= 0:
+        return False
+    return cov / math.sqrt(va * vb) > r.correlacion_max

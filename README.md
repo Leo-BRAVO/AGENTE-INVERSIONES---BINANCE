@@ -21,6 +21,13 @@ Sistema experimental de trading en futuros de Binance, construido sobre [Freqtra
 | Corte definitivo | al perder los 30 USDT |
 | Margen | aislado, nunca cruzado |
 | Stop | puesto en el exchange en cada operación |
+| Monedas | lista fija de 10 perpetuos USDT con más volumen (ver abajo) |
+| Monedas parecidas | no abre una moneda si sus retornos diarios de 30 días tienen correlación mayor a 0,8 con una ya abierta |
+| Sentido | opera al alza y a la baja según la tendencia |
+
+## Lista de monedas
+
+BTC, ETH, SOL, XRP, NEAR, DOGE, BNB, UNI, ADA y LINK, en perpetuos USDT. Son las 10 de mayor volumen diario promedio en futuros de Binance entre septiembre y noviembre de 2026, según el archivo público de Binance (`investigacion/liquidez.py`), dentro de los 22 pares usados en la prueba histórica. La profundidad del libro de órdenes no está medida.
 
 ## Estrategia base (etapa 1)
 

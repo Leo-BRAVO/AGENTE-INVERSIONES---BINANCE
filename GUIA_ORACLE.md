@@ -75,6 +75,7 @@ Comandos útiles en Telegram: `/status` (posiciones abiertas), `/profit` (result
 
 - **No pongas claves de Binance** en la etapa 1. El archivo `.env` nunca se sube a GitHub.
 - **El stop en Binance no se prueba en simulado:** Freqtrade simula el stop puesto en el exchange, pero no lo envía. Recién se verifica en la etapa con claves, con la primera operación real.
+- **Monedas:** el bot usa una lista fija de 10 monedas (está en `user_data/config.json` y en el README). Para cambiarla, se edita ese archivo y se reinicia con `docker compose up -d`.
 - **No abras puertos** en la red de Oracle: el bot no necesita que nadie entre desde afuera.
 - **Inactividad:** Oracle puede recuperar máquinas gratis si en 7 días la CPU, la red y la memoria quedan bajo 20% ([Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)). Este bot usa poco, así que puede pasar. Respalda cada semana el archivo `user_data/simulado.sqlite`, que tiene el historial de operaciones simuladas.
 - **Actualizar el código:** `git pull` y luego `docker compose up -d`.

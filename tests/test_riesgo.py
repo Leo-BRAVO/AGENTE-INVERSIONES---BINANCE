@@ -58,3 +58,19 @@ def test_niveles_de_salida():
     assert not niveles_validos("long", 100, 101, 104)
     assert niveles_validos("short", 100, 102, 96)
     assert not niveles_validos("short", 100, 102, 101 + 3)
+
+
+def test_correlacion_alta_bloquea_monedas_que_se_mueven_igual():
+    from riesgo import correlacion_alta, Reglas
+    import random
+    random.seed(3)
+    a = [100.0]
+    for _ in range(40):
+        a.append(a[-1] * (1 + random.uniform(-0.03, 0.03)))
+    b = [x * 2 for x in a]                       # misma moneda en otra escala
+    assert correlacion_alta(a, b, Reglas())
+    c = [100.0]
+    for _ in range(40):
+        c.append(c[-1] * (1 + random.uniform(-0.03, 0.03)))
+    assert not correlacion_alta(a, c, Reglas())  # independientes
+    assert not correlacion_alta(a[:5], b[:5], Reglas())  # pocos dias: no bloquea
