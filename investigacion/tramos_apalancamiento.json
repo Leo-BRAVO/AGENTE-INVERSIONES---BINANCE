@@ -1,0 +1,86 @@
+{
+ "BTCUSDT": {
+  "mmr": 0.004,
+  "max_apal": 150.0
+ },
+ "ETHUSDT": {
+  "mmr": 0.004,
+  "max_apal": 150.0
+ },
+ "BNBUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "SOLUSDT": {
+  "mmr": 0.005,
+  "max_apal": 100.0
+ },
+ "XRPUSDT": {
+  "mmr": 0.005,
+  "max_apal": 100.0
+ },
+ "DOGEUSDT": {
+  "mmr": 0.0065,
+  "max_apal": 75.0
+ },
+ "ADAUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "AVAXUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "LINKUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "DOTUSDT": {
+  "mmr": 0.0065,
+  "max_apal": 75.0
+ },
+ "LTCUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "BCHUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "TRXUSDT": {
+  "mmr": 0.0065,
+  "max_apal": 75.0
+ },
+ "ATOMUSDT": {
+  "mmr": 0.006,
+  "max_apal": 75.0
+ },
+ "NEARUSDT": {
+  "mmr": 0.01,
+  "max_apal": 75.0
+ },
+ "FILUSDT": {
+  "mmr": 0.01,
+  "max_apal": 75.0
+ },
+ "ETCUSDT": {
+  "mmr": 0.005,
+  "max_apal": 75.0
+ },
+ "UNIUSDT": {
+  "mmr": 0.006,
+  "max_apal": 75.0
+ },
+ "AAVEUSDT": {
+  "mmr": 0.01,
+  "max_apal": 75.0
+ },
+ "XLMUSDT": {
+  "mmr": 0.01,
+  "max_apal": 75.0
+ },
+ "FTTUSDT": {
+  "mmr": 0.025,
+  "max_apal": 8.0
+ }
+}

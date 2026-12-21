@@ -1,0 +1,52 @@
+name: Comparar temporalidades con datos historicos
+
+# Solo prueba historica con datos publicos de Binance: no opera, no usa claves.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "investigacion/**"
+      - "user_data/strategies/riesgo.py"
+      - ".github/workflows/comparacion.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comparacion
+  cancel-in-progress: true
+
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar librerias
+        run: pip install "pandas>=2.2" "numpy>=1.26"
+      - name: Guardar datos entre corridas
+        uses: actions/cache@v4
+        with:
+          path: datos
+          key: datos-binance-2021-05-2026-11-v1
+      - name: Bajar velas y financiacion del archivo publico de Binance
+        working-directory: investigacion
+        run: python descargar_datos.py --desde 2021-05 --hasta 2026-11 --salida ../datos
+      - name: Correr la comparacion
+        working-directory: investigacion
+        run: python comparar.py --datos ../datos --salida ../resultados
+      - name: Resumen
+        if: always()
+        run: |
+          if [ -f resultados/reporte.md ]; then
+            { echo '```'; cat resultados/reporte.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-comparacion
+          path: resultados
