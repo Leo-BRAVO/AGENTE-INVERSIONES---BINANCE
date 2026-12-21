@@ -56,8 +56,23 @@ def indicadores(df: pd.DataFrame, familia: str = "cruce", param: int | None = No
         cambio = signo != signo.shift(1)
         df.loc[cambio & (signo > 0) & listo, "senal"] = 1
         df.loc[cambio & (signo < 0) & listo, "senal"] = -1
+    elif familia == "reversion":
+        # compra caidas fuertes dentro de una tendencia alcista (y vende subidas en una bajista);
+        # sale cuando el precio vuelve sobre su media corta
+        delta = df["close"].diff()
+        sube = delta.clip(lower=0).ewm(alpha=1 / 2, adjust=False).mean()
+        baja = (-delta.clip(upper=0)).ewm(alpha=1 / 2, adjust=False).mean()
+        rsi2 = 100 - 100 / (1 + sube / baja.replace(0, np.nan))
+        ema5 = df["close"].ewm(span=5, adjust=False).mean()
+        df.loc[(df["close"] > df["ema_t"]) & (rsi2 < 10) & listo, "senal"] = 1
+        df.loc[(df["close"] < df["ema_t"]) & (rsi2 > 90) & listo, "senal"] = -1
+        df["salir_largo"] = df["close"] > ema5
+        df["salir_corto"] = df["close"] < ema5
     else:
         raise ValueError(familia)
+    if "salir_largo" not in df:
+        df["salir_largo"] = False
+        df["salir_corto"] = False
     # senal para sumar una segunda entrada: nuevo maximo (o minimo) de 20 velas a favor de la tendencia
     maxi = df["close"].shift(1).rolling(C.RUPTURA_VELAS).max()
     mini = df["close"].shift(1).rolling(C.RUPTURA_VELAS).min()
@@ -116,7 +131,8 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
             saldo_inicial: float | None = None, segunda: bool = False,
             correlacion=None, riesgo_usd: float | None = None, regimen=None,
             max_posiciones: int | None = None, sigue_atr: float | None = None,
-            pausa=None, filtro_par=None) -> Resultado:
+            pausa=None, filtro_par=None, toma_r: float | None = None,
+            stop_atr: float | None = None) -> Resultado:
     """datos: par -> DataFrame con indicadores; fin: par -> DataFrame calc_time, rate."""
     mmr = mmr or {}
     max_apal = max_apal or {}
@@ -129,6 +145,8 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
     riesgo_op = C.RIESGO_USD if riesgo_usd is None else riesgo_usd
     max_pos = C.MAX_POSICIONES if max_posiciones is None else max_posiciones
     dist_sigue = C.SIGUE_ATR if sigue_atr is None else sigue_atr
+    meta_r = C.TOMA_R if toma_r is None else toma_r
+    mult_stop = C.STOP_ATR if stop_atr is None else stop_atr
 
     # Indices por tiempo para cada par
     tablas = {}
@@ -142,6 +160,8 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                    ("open", "high", "low", "close", "atr", "quote_volume")},
                 "senal": d["senal"].to_numpy().astype(int),
                 "sumar": d["sumar"].to_numpy().astype(int),
+                "salir_largo": d["salir_largo"].to_numpy().astype(bool),
+                "salir_corto": d["salir_corto"].to_numpy().astype(bool),
             }
     tiempos = sorted(set().union(*[set(tb["idx"]) for tb in tablas.values()])) if tablas else []
     fin_arr = {p: (f["calc_time"].to_numpy(), f["rate"].to_numpy()) for p, f in fin.items()}
@@ -247,7 +267,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                         res.omitidas_correlacion += 1
                         continue
                 entrada = float(fp["open_now"]) * (1 + lado * C.DESLIZAMIENTO_ENTRADA)
-                dist_px = C.STOP_ATR * float(fp["atr"])
+                dist_px = mult_stop * float(fp["atr"])
                 dist = dist_px / entrada
                 if dist <= 0 or dist >= 0.5:
                     continue
@@ -273,7 +293,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                     continue
                 cant = tam["nocional"] / entrada
                 stop = entrada - lado * dist_px
-                meta = entrada + lado * C.TOMA_R * dist_px
+                meta = entrada + lado * meta_r * dist_px
                 liq = entrada * (1 - lado * riesgo.distancia_liquidacion(apal, rp))
                 pos = Posicion(par, lado, entrada, cant, stop, meta, liq, tam["margen"], apal,
                                tam["riesgo"], t, entrada, nocional_inicial=tam["nocional"],
@@ -304,6 +324,14 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                     pos.pnl += pago
                     pos.financiacion += pago
             lado = pos.lado
+            # salida por senal (version de reversion): la vela anterior cerro sobre (o bajo) su media corta
+            if salida == "senal" and k > 0 and pos.t_entrada < t:
+                if (lado == 1 and tb["salir_largo"][k - 1]) or (lado == -1 and tb["salir_corto"][k - 1]):
+                    if (o - pos.stop) * lado > 0:
+                        cerrar(pos, o * (1 - lado * C.DESLIZAMIENTO_ENTRADA), pos.cantidad, t, "senal_salida")
+                        del abiertas[clave]
+                        espera[par] = i + C.ESPERA_VELAS
+                        continue
             peor = l if lado == 1 else h
             mejor = h if lado == 1 else l
             cerrado = False

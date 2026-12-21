@@ -70,6 +70,17 @@ def ronda4():
             yield {**b, "id": f"r4_{b['nombre']}_riesgo2_{f}", "filtro": f}
 
 
+def ronda5():
+    """Pedido de Leo: buscar versiones que acierten 70% a 85% de las operaciones."""
+    base = {"ronda": 5, "segunda": False, "riesgo": 2.0, "param": None}
+    for tf in ("1h", "2h", "4h", "1d"):
+        yield {**base, "id": f"r5_reversion_{tf}", "familia": "reversion", "tf": tf, "salida": "senal",
+               "stop_atr": 2.5}
+    for r in (0.5, 1.0):
+        yield {**base, "id": f"r5_cruce2h_meta_{str(r).replace('.', '_')}r", "familia": "cruce", "tf": "2h",
+               "salida": "fija", "toma_r": r}
+
+
 def hacer_pausa():
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
@@ -142,7 +153,8 @@ def correr(exp, datos_tf, fin, mmr, max_apal, corr, regimen, tramo, pausa=None):
                          segunda=exp["segunda"], correlacion=corr,
                          riesgo_usd=exp.get("riesgo"), regimen=regimen if exp.get("regimen") else None,
                          max_posiciones=exp.get("max_pos"), pausa=pausa if exp.get("pausa") else None,
-                         filtro_par=FILTROS_PAR.get(exp.get("filtro")))
+                         filtro_par=FILTROS_PAR.get(exp.get("filtro")),
+                         toma_r=exp.get("toma_r"), stop_atr=exp.get("stop_atr"))
 
 
 def main():
@@ -169,6 +181,7 @@ def main():
         for f in posiciones.FILTROS:
             FILTROS_PAR[f] = posiciones.hacer_filtro(tablas, f)
         experimentos += list(ronda4())
+    experimentos += list(ronda5())
     crudos, fins, cache = {}, {}, {}
     filas = []
 
@@ -210,7 +223,8 @@ def main():
                            regimen, rango, pausa)
             m = K.metricas(r, capital)
             m.update({k: exp.get(k) for k in ("id", "ronda", "familia", "param", "tf", "salida", "segunda",
-                                              "riesgo", "regimen", "max_pos", "pausa", "combo", "filtro")})
+                                              "riesgo", "regimen", "max_pos", "pausa", "combo", "filtro",
+                                              "toma_r", "stop_atr")})
             m["tramo"] = tramo
             m["omitidas_regimen"] = r.omitidas_regimen
             m["omitidas_pausa"] = r.omitidas_pausa
@@ -253,7 +267,15 @@ def main():
         r = correr(exp, datos_r, fin_r, mmr, max_apal, corr_r, regimen, C.TRAMO_RESERVA, pausa)
         reserva = K.metricas(r, capital)
 
+    altas = eleg[(eleg.acierto_pct >= 70) & (eleg.operaciones >= 30)]
+    resumen_aciertos = []
+    for r in altas.itertuples():
+        v = tabla[(tabla.tramo == "validar") & (tabla.id == r.id)].iloc[0]
+        resumen_aciertos.append({"id": r.id, "acierto_elegir": r.acierto_pct, "neto_elegir": r.neto_usd,
+                                 "acierto_validar": v.acierto_pct, "neto_validar": v.neto_usd,
+                                 "caida_validar": v.peor_caida_usd})
     resumen = {
+        "versiones_con_70_o_mas_de_acierto": resumen_aciertos,
         "variantes_probadas_en_total": int(len(eleg)),
         "candidata": candidata,
         "sharpe_deflactado_candidata": dsr,

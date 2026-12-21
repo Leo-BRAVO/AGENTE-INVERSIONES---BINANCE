@@ -132,3 +132,17 @@ def test_familias_de_senal_y_filtro_de_btc():
     assert not r.operaciones and r.omitidas_regimen > 0
     r1 = motor.simular({"SOLUSDT": df}, {}, "1h", "fija", "2021-12-01", "2022-03-01", riesgo_usd=1.0)
     assert r1.operaciones and all(o["pnl"] > -1.3 for o in r1.operaciones)
+
+
+def test_reversion_compra_caida_en_tendencia_y_sale_al_rebotar():
+    pasos = [0.003] * 60 + [-0.02, -0.02, -0.015] + [0.01] * 10 + [0.003] * 40
+    df = motor.indicadores(serie(plano_luego(260, pasos)), "reversion")
+    assert (df["senal"] == 1).sum() >= 1
+    r = motor.simular({"SOLUSDT": df}, {}, "1h", "senal", "2021-12-01", "2022-03-01", stop_atr=2.5, riesgo_usd=2.0)
+    assert r.operaciones and r.operaciones[0]["motivo"] == "senal_salida" and r.operaciones[0]["pnl"] > 0
+
+
+def test_meta_corta_sube_el_acierto():
+    precios = plano_luego(260, [0.004] * 200)
+    r = correr(precios, "fija", toma_r=0.5)
+    assert r.operaciones and r.operaciones[0]["motivo"] == "meta" and 0.3 < r.operaciones[0]["r"] < 0.6
