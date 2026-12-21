@@ -56,6 +56,20 @@ def ronda3():
     yield {**base, "id": "r3_combinacion_tres_a_1usd_pausa_macro", "combo": True, "tf": "combo", "pausa": True}
 
 
+def ronda4():
+    import posiciones
+    bases = [
+        {"ronda": 4, "familia": "cruce", "param": None, "tf": "2h", "salida": "mitad", "segunda": False,
+         "riesgo": 2.0, "nombre": "base2h"},
+        {"ronda": 4, "familia": "ruptura", "param": 20, "tf": "4h", "salida": "mitad", "segunda": False,
+         "riesgo": 2.0, "nombre": "ruptura4h"},
+    ]
+    yield {**bases[1], "id": "r4_ruptura4h_riesgo2_sin_filtro"}
+    for b in bases:
+        for f in posiciones.FILTROS:
+            yield {**b, "id": f"r4_{b['nombre']}_riesgo2_{f}", "filtro": f}
+
+
 def hacer_pausa():
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
@@ -119,12 +133,16 @@ def hacer_regimen(datos_dir):
     return permitido
 
 
+FILTROS_PAR = {}
+
+
 def correr(exp, datos_tf, fin, mmr, max_apal, corr, regimen, tramo, pausa=None):
     desde, hasta = tramo
     return motor.simular(datos_tf, fin, exp["tf"], exp["salida"], desde, hasta, mmr, max_apal,
                          segunda=exp["segunda"], correlacion=corr,
                          riesgo_usd=exp.get("riesgo"), regimen=regimen if exp.get("regimen") else None,
-                         max_posiciones=exp.get("max_pos"), pausa=pausa if exp.get("pausa") else None)
+                         max_posiciones=exp.get("max_pos"), pausa=pausa if exp.get("pausa") else None,
+                         filtro_par=FILTROS_PAR.get(exp.get("filtro")))
 
 
 def main():
@@ -132,6 +150,7 @@ def main():
     ap.add_argument("--datos", default="datos")
     ap.add_argument("--reserva", default="datos_reserva")
     ap.add_argument("--salida", default="resultados2")
+    ap.add_argument("--metricas", default="datos_metricas")
     a = ap.parse_args()
     os.makedirs(a.salida, exist_ok=True)
     capital = motor.riesgo.Reglas().capital_inicial
@@ -143,6 +162,13 @@ def main():
 
     pausa = hacer_pausa()
     experimentos = list(ronda1()) + list(ronda2()) + list(ronda3())
+    if os.path.isdir(a.metricas):
+        import posiciones
+        tablas = posiciones.preparar(a.metricas, C.PARES)
+        print(f"Metricas de posiciones: {len(tablas)} pares", flush=True)
+        for f in posiciones.FILTROS:
+            FILTROS_PAR[f] = posiciones.hacer_filtro(tablas, f)
+        experimentos += list(ronda4())
     crudos, fins, cache = {}, {}, {}
     filas = []
 
@@ -184,10 +210,11 @@ def main():
                            regimen, rango, pausa)
             m = K.metricas(r, capital)
             m.update({k: exp.get(k) for k in ("id", "ronda", "familia", "param", "tf", "salida", "segunda",
-                                              "riesgo", "regimen", "max_pos", "pausa", "combo")})
+                                              "riesgo", "regimen", "max_pos", "pausa", "combo", "filtro")})
             m["tramo"] = tramo
             m["omitidas_regimen"] = r.omitidas_regimen
             m["omitidas_pausa"] = r.omitidas_pausa
+            m["omitidas_filtro"] = r.omitidas_filtro
             pm, pc = K.prob_media_cuenta([o["pnl"] for o in r.operaciones], capital)
             m["prob_caer_a_la_mitad_pct"], m["prob_caer_a_cero_pct"] = pm, pc
             filas.append(m)
@@ -240,7 +267,7 @@ def main():
     json.dump({"resumen": resumen}, open(os.path.join(a.salida, "resumen.json"), "w"), indent=1, default=str)
     cols = ["id", "tramo", "operaciones", "acierto_pct", "neto_usd", "factor_ganancia", "peor_caida_usd",
             "racha_perdedora_max", "prob_caer_a_la_mitad_pct", "prob_caer_a_cero_pct", "sharpe_anual",
-            "sharpe_deflactado", "omitidas_regimen", "omitidas_pausa", "omitidas_minimo", "fecha_revision_12"]
+            "sharpe_deflactado", "omitidas_regimen", "omitidas_pausa", "omitidas_filtro", "omitidas_minimo", "fecha_revision_12"]
     print("RESUMEN2_JSON " + json.dumps(resumen, default=str))
     print("TABLA2_CSV_INICIO")
     print(tabla[cols].to_csv(index=False))

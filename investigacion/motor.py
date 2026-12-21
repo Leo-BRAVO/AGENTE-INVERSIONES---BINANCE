@@ -99,6 +99,7 @@ class Resultado:
     omitidas_correlacion: int = 0
     omitidas_regimen: int = 0
     omitidas_pausa: int = 0
+    omitidas_filtro: int = 0
     fecha_revision: str | None = None
     saldo_en_revision: float | None = None
     fecha_corte: str | None = None
@@ -115,7 +116,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
             saldo_inicial: float | None = None, segunda: bool = False,
             correlacion=None, riesgo_usd: float | None = None, regimen=None,
             max_posiciones: int | None = None, sigue_atr: float | None = None,
-            pausa=None) -> Resultado:
+            pausa=None, filtro_par=None) -> Resultado:
     """datos: par -> DataFrame con indicadores; fin: par -> DataFrame calc_time, rate."""
     mmr = mmr or {}
     max_apal = max_apal or {}
@@ -227,6 +228,10 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                 # filtro de mercado: solo a favor de la tendencia diaria de BTC
                 if regimen is not None and not regimen(lado, t):
                     res.omitidas_regimen += 1
+                    continue
+                # filtro con datos de posiciones y flujo de otros operadores
+                if filtro_par is not None and not filtro_par(par, lado, t):
+                    res.omitidas_filtro += 1
                     continue
                 # financiacion cara: no se entra si la ultima tasa conocida cobra mucho en este sentido
                 if par in fin_arr:
