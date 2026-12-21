@@ -39,6 +39,9 @@ jobs:
       - name: Correr la comparacion
         working-directory: investigacion
         run: python comparar.py --datos ../datos --salida ../resultados
+      - name: Verificar cada operacion contra las reglas
+        working-directory: investigacion
+        run: python verificar.py --resultados ../resultados
       - name: Resumen
         if: always()
         run: |
