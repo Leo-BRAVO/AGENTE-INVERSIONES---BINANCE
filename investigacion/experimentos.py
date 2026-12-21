@@ -47,6 +47,60 @@ def ronda2():
                "salida": "sigue"}
 
 
+def ronda3():
+    base = {"ronda": 3, "familia": "cruce", "param": None, "tf": "2h", "salida": "mitad", "segunda": False}
+    yield {**base, "id": "r3_base_pausa_macro", "pausa": True}
+    yield {**base, "id": "r3_ruptura20_4h_mitad_pausa_macro", "familia": "ruptura", "param": 20, "tf": "4h",
+           "pausa": True}
+    yield {**base, "id": "r3_combinacion_tres_a_1usd", "combo": True, "tf": "combo"}
+    yield {**base, "id": "r3_combinacion_tres_a_1usd_pausa_macro", "combo": True, "tf": "combo", "pausa": True}
+
+
+def hacer_pausa():
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    import numpy as np
+    ny = ZoneInfo("America/New_York")
+    ev = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "eventos_macro.csv"), comment="#")
+    tiempos = []
+    for r in ev.itertuples():
+        h, m = (int(x) for x in r.hora_ny.split(":"))
+        d = datetime.strptime(r.fecha, "%Y-%m-%d").replace(hour=h, minute=m, tzinfo=ny)
+        tiempos.append(int(d.timestamp() * 1000))
+    tiempos = np.array(sorted(tiempos))
+    margen = C.PAUSA_MACRO_HORAS * 3_600_000
+
+    def en_pausa(t_ms):
+        k = np.searchsorted(tiempos, t_ms)
+        cerca = [tiempos[j] for j in (k - 1, k) if 0 <= j < len(tiempos)]
+        return any(abs(t_ms - x) <= margen for x in cerca)
+    return en_pausa
+
+
+def combinar(resultados, capital):
+    r = motor.Resultado()
+    for x in resultados:
+        r.operaciones += x.operaciones
+        r.omitidas_minimo += x.omitidas_minimo
+        r.omitidas_margen += x.omitidas_margen
+        r.omitidas_correlacion += x.omitidas_correlacion
+        r.omitidas_regimen += x.omitidas_regimen
+    r.operaciones.sort(key=lambda o: o["salida_t"])
+    curvas = [x.saldo_diario.asfreq("D").ffill() - capital for x in resultados if x.saldo_diario is not None]
+    if curvas:
+        total = pd.concat(curvas, axis=1).ffill().fillna(0).sum(axis=1) + capital
+        r.saldo_diario = total
+        r.saldo_final = float(total.iloc[-1])
+        perdida = capital - total
+        rev = total.index[perdida >= 12.0]
+        if len(rev):
+            r.fecha_revision = rev[0].strftime("%Y-%m-%d")
+            r.saldo_en_revision = float(total.loc[rev[0]])
+    else:
+        r.saldo_final = capital
+    return r
+
+
 def hacer_regimen(datos_dir):
     ruta = os.path.join(datos_dir, "BTCUSDT_1d.csv.gz")
     d = pd.read_csv(ruta)
@@ -65,12 +119,12 @@ def hacer_regimen(datos_dir):
     return permitido
 
 
-def correr(exp, datos_tf, fin, mmr, max_apal, corr, regimen, tramo):
+def correr(exp, datos_tf, fin, mmr, max_apal, corr, regimen, tramo, pausa=None):
     desde, hasta = tramo
     return motor.simular(datos_tf, fin, exp["tf"], exp["salida"], desde, hasta, mmr, max_apal,
                          segunda=exp["segunda"], correlacion=corr,
                          riesgo_usd=exp.get("riesgo"), regimen=regimen if exp.get("regimen") else None,
-                         max_posiciones=exp.get("max_pos"))
+                         max_posiciones=exp.get("max_pos"), pausa=pausa if exp.get("pausa") else None)
 
 
 def main():
@@ -87,34 +141,53 @@ def main():
     corr = K.hacer_correlacion(a.datos)
     regimen = hacer_regimen(a.datos)
 
-    experimentos = list(ronda1()) + list(ronda2())
+    pausa = hacer_pausa()
+    experimentos = list(ronda1()) + list(ronda2()) + list(ronda3())
     crudos, fins, cache = {}, {}, {}
     filas = []
-    for exp in experimentos:
-        tf = exp["tf"]
-        if tf not in crudos:
-            crudos[tf], fins[tf] = {}, {}
-            for p in C.PARES:
-                ruta = os.path.join(a.datos, f"{p}_{tf}.csv.gz")
-                if os.path.exists(ruta):
-                    df = pd.read_csv(ruta)
-                    if len(df) > C.EMA_TENDENCIA:
-                        crudos[tf][p] = df
-                rf = os.path.join(a.datos, f"{p}_funding.csv.gz")
-                if os.path.exists(rf):
-                    f = pd.read_csv(rf)
-                    if len(f):
-                        fins[tf][p] = f
-        clave = (tf, exp["familia"], exp["param"])
+
+    def asegurar(tf):
+        if tf in crudos:
+            return
+        crudos[tf], fins[tf] = {}, {}
+        for p in C.PARES:
+            ruta = os.path.join(a.datos, f"{p}_{tf}.csv.gz")
+            if os.path.exists(ruta):
+                df = pd.read_csv(ruta)
+                if len(df) > C.EMA_TENDENCIA:
+                    crudos[tf][p] = df
+            rf = os.path.join(a.datos, f"{p}_funding.csv.gz")
+            if os.path.exists(rf):
+                f = pd.read_csv(rf)
+                if len(f):
+                    fins[tf][p] = f
+
+    def ind(tf, familia, param):
+        asegurar(tf)
+        clave = (tf, familia, param)
         if clave not in cache:
-            cache[clave] = {p: motor.indicadores(df, exp["familia"], exp["param"]) for p, df in crudos[tf].items()}
+            cache[clave] = {p: motor.indicadores(df, familia, param) for p, df in crudos[tf].items()}
+        return cache[clave]
+
+    for exp in experimentos:
         for tramo, rango in (("elegir", C.TRAMO_ELEGIR), ("validar", C.TRAMO_VALIDAR)):
-            r = correr(exp, cache[clave], fins[tf], mmr, max_apal, corr, regimen, rango)
+            if exp.get("combo"):
+                partes = []
+                for comp in C.COMBINACION:
+                    e2 = {**exp, **comp, "riesgo": 1.0, "max_pos": 1}
+                    partes.append(correr(e2, ind(comp["tf"], comp["familia"], comp["param"]), fins[comp["tf"]],
+                                         mmr, max_apal, corr, regimen, rango, pausa))
+                r = combinar(partes, capital)
+            else:
+                tf = exp["tf"]
+                r = correr(exp, ind(tf, exp["familia"], exp["param"]), fins[tf], mmr, max_apal, corr,
+                           regimen, rango, pausa)
             m = K.metricas(r, capital)
             m.update({k: exp.get(k) for k in ("id", "ronda", "familia", "param", "tf", "salida", "segunda",
-                                              "riesgo", "regimen", "max_pos")})
+                                              "riesgo", "regimen", "max_pos", "pausa", "combo")})
             m["tramo"] = tramo
             m["omitidas_regimen"] = r.omitidas_regimen
+            m["omitidas_pausa"] = r.omitidas_pausa
             pm, pc = K.prob_media_cuenta([o["pnl"] for o in r.operaciones], capital)
             m["prob_caer_a_la_mitad_pct"], m["prob_caer_a_cero_pct"] = pm, pc
             filas.append(m)
@@ -136,8 +209,9 @@ def main():
                 and dsr is not None and dsr >= C.DSR_MINIMO)
 
     reserva = None
-    if pasa and os.path.isdir(a.reserva):
-        exp = next(e for e in experimentos if e["id"] == candidata)
+    exp_c = next((e for e in experimentos if e["id"] == candidata), None)
+    if pasa and os.path.isdir(a.reserva) and exp_c and not exp_c.get("combo"):
+        exp = exp_c
         datos_r, fin_r = {}, {}
         for p in C.PARES_RESERVA:
             ruta = os.path.join(a.reserva, f"{p}_{exp['tf']}.csv.gz")
@@ -149,7 +223,7 @@ def main():
             if os.path.exists(rf):
                 fin_r[p] = pd.read_csv(rf)
         corr_r = K.hacer_correlacion(a.reserva, C.PARES_RESERVA)
-        r = correr(exp, datos_r, fin_r, mmr, max_apal, corr_r, regimen, C.TRAMO_RESERVA)
+        r = correr(exp, datos_r, fin_r, mmr, max_apal, corr_r, regimen, C.TRAMO_RESERVA, pausa)
         reserva = K.metricas(r, capital)
 
     resumen = {
@@ -166,7 +240,7 @@ def main():
     json.dump({"resumen": resumen}, open(os.path.join(a.salida, "resumen.json"), "w"), indent=1, default=str)
     cols = ["id", "tramo", "operaciones", "acierto_pct", "neto_usd", "factor_ganancia", "peor_caida_usd",
             "racha_perdedora_max", "prob_caer_a_la_mitad_pct", "prob_caer_a_cero_pct", "sharpe_anual",
-            "sharpe_deflactado", "omitidas_regimen", "omitidas_minimo", "fecha_revision_12"]
+            "sharpe_deflactado", "omitidas_regimen", "omitidas_pausa", "omitidas_minimo", "fecha_revision_12"]
     print("RESUMEN2_JSON " + json.dumps(resumen, default=str))
     print("TABLA2_CSV_INICIO")
     print(tabla[cols].to_csv(index=False))

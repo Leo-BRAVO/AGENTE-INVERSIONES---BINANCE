@@ -98,6 +98,7 @@ class Resultado:
     omitidas_financiacion: int = 0
     omitidas_correlacion: int = 0
     omitidas_regimen: int = 0
+    omitidas_pausa: int = 0
     fecha_revision: str | None = None
     saldo_en_revision: float | None = None
     fecha_corte: str | None = None
@@ -113,7 +114,8 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
             mmr: dict | None = None, max_apal: dict | None = None,
             saldo_inicial: float | None = None, segunda: bool = False,
             correlacion=None, riesgo_usd: float | None = None, regimen=None,
-            max_posiciones: int | None = None, sigue_atr: float | None = None) -> Resultado:
+            max_posiciones: int | None = None, sigue_atr: float | None = None,
+            pausa=None) -> Resultado:
     """datos: par -> DataFrame con indicadores; fin: par -> DataFrame calc_time, rate."""
     mmr = mmr or {}
     max_apal = max_apal or {}
@@ -190,7 +192,9 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                 cortado = True
                 res.fecha_corte = d_hoy
             candidatas = []
-            if estado in ("ok", "revision") and len(abiertas) < max_pos:
+            if pausa is not None and pausa(t):
+                res.omitidas_pausa += 1
+            elif estado in ("ok", "revision") and len(abiertas) < max_pos:
                 for par, tb in tablas.items():
                     if espera.get(par, -1) > i:
                         continue

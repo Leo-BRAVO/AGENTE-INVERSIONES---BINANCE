@@ -75,3 +75,17 @@ TRAMO_RESERVA = ("2022-01-01", "2026-12-01")
 # Si pasa, se mira una sola vez en los pares reservados: ganancia neta y caida menor a 12.
 DSR_MINIMO = 0.95
 CAIDA_MAXIMA_USD = 12.0
+
+
+# ---------------- Ronda 3 (fijada el 21-12-2026, antes de correrla) ----------------
+# Pausa macro: no se abren posiciones desde 6 horas antes hasta 6 horas despues del dato de
+# inflacion de EE.UU. (IPC) y del comunicado de la Reserva Federal. Fechas en eventos_macro.csv.
+PAUSA_MACRO_HORAS = 6
+# Combinacion: tres estrategias distintas a la vez, 1 dolar de riesgo y 1 posicion cada una
+# (como maximo 3 dolares en riesgo al mismo tiempo). Se suman sus resultados dia a dia; es una
+# aproximacion: cada una lleva su propio margen.
+COMBINACION = [
+    {"familia": "cruce", "param": None, "tf": "2h", "salida": "mitad"},
+    {"familia": "ruptura", "param": 20, "tf": "6h", "salida": "mitad"},
+    {"familia": "momento", "param": 30, "tf": "1d", "salida": "sigue"},
+]
