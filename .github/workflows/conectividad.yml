@@ -17,10 +17,24 @@ jobs:
         run: |
           for u in \
             https://fapi.binance.com/fapi/v1/ping \
-            https://fapi.binance.com/fapi/v1/exchangeInfo \
-            https://api.binance.com/api/v3/ping \
-            https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-2025-11.zip \
-            https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2025-11.zip ; do
+            https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-2025-11.zip ; do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$u" || echo error)
             echo "$code $u"
+          done
+      - name: Revisar el archivo de posiciones y flujo (metrics) por fecha
+        run: |
+          for d in 2020-09-01 2021-06-01 2021-12-01 2022-01-01 2023-01-21 2024-06-01 2025-06-01 2026-11-30; do
+            u="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-$d.zip"
+            code=$(curl -s -o m.zip -w "%{http_code}" --max-time 30 "$u" || echo error)
+            if [ "$code" = "200" ]; then
+              filas=$(unzip -p m.zip | wc -l)
+              echo "$d $code filas=$filas"
+              unzip -p m.zip | head -3
+            else
+              echo "$d $code"
+            fi
+          done
+          for p in SOLUSDT NEARUSDT LINKUSDT; do
+            u="https://data.binance.vision/data/futures/um/daily/metrics/$p/$p-metrics-2022-06-01.zip"
+            echo "$p $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$u")"
           done
