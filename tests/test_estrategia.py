@@ -46,9 +46,9 @@ def test_senales_y_tamano():
     precio = float(df["close"].iloc[-1])
     ahora = datetime.now(timezone.utc)
     x = s.leverage("BTC/USDT:USDT", ahora, precio, 1.0, 125.0, None, "long")
-    assert 1 <= x <= 3  # etapa 1: techo x3
+    assert 1 <= x <= 10  # etapa 1: techo x10
     margen = s.custom_stake_amount("BTC/USDT:USDT", ahora, precio, 30.0, 1.0, 30.0, x, None, "long")
     dist = s._dist_stop("BTC/USDT:USDT", precio)
     riesgo = margen * x * (dist + 0.0015)
-    assert riesgo <= 1.0 + 1e-6  # etapa 1: 1 dolar de riesgo maximo
+    assert riesgo <= 3.0 + 1e-6  # etapa 1: 3 dolares de riesgo maximo
     assert margen <= 12.0

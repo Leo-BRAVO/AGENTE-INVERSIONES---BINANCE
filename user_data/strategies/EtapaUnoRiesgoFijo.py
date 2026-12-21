@@ -24,7 +24,7 @@ from riesgo import (  # noqa: E402
 )
 
 REGLAS = Reglas()
-NIVEL_ETAPA_UNO = "bajo"   # sin agentes todavia: 1 dolar de riesgo y techo x3
+NIVEL_ETAPA_UNO = "alto"   # decision de Leo (21-12-2026): 3 dolares de riesgo y techo x10 desde el simulado
 ATR_STOP = 1.5
 RELACION_GANANCIA = 2.0
 

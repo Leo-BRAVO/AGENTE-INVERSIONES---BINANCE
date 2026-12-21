@@ -11,8 +11,8 @@ Sistema experimental de trading en futuros de Binance, construido sobre [Freqtra
 | Regla | Valor |
 | --- | --- |
 | Capital | 30 USDT, una sola recarga |
-| Riesgo máximo por operación | 3 USDT con costos (etapa 1: 1 USDT) |
-| Apalancamiento máximo | x10 (etapa 1: x3) |
+| Riesgo máximo por operación | 3 USDT con costos, también en el simulado |
+| Apalancamiento máximo | x10, también en el simulado; baja solo si el stop es ancho |
 | Liquidación | siempre al menos al doble de distancia que el stop |
 | Margen máximo por operación | el menor entre 12 USDT y 40% del saldo |
 | Posiciones a la vez | 2 |
