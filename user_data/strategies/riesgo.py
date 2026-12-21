@@ -23,7 +23,8 @@ class Reglas:
 
 
 # Consenso de agentes -> riesgo en dolares y techo de apalancamiento.
-# En la etapa 1 no hay agentes: por decision de Leo (21-12-2026) se usa el nivel alto.
+# En la etapa 1 no hay agentes. Excepcion temporal por decision de Leo (21-12-2026): se usa el nivel
+# alto (3 dolares, x10) hasta que existan los agentes que votan el nivel.
 # La liquidacion siempre queda al doble de distancia que el stop, asi que el x10 baja solo si el stop es ancho.
 NIVELES_CONSENSO = {
     "bajo": (1.0, 3.0),    # 3 de 4 de acuerdo
