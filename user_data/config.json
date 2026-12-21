@@ -10,7 +10,7 @@
   "tradable_balance_ratio": 0.99,
   "fiat_display_currency": "USD",
   "timeframe": "2h",
-  "strategy": "EtapaUnoRiesgoFijo",
+  "strategy": "EtapaUnoTendencia2h",
   "liquidation_buffer": 0.05,
   "unfilledtimeout": {
     "entry": 10,
