@@ -119,3 +119,16 @@ def test_no_abre_dos_monedas_que_se_mueven_igual():
     assert r.omitidas_correlacion > 0
     abiertas_juntas = {o["entrada_t"] for o in r.operaciones}
     assert len(r.operaciones) == len(abiertas_juntas) or len(r.operaciones) == 1
+
+
+def test_familias_de_senal_y_filtro_de_btc():
+    precios = plano_luego(260, [0.004] * 200)
+    for familia, param in (("ruptura", 20), ("momento", 30)):
+        df = motor.indicadores(serie(precios), familia, param)
+        assert (df["senal"] == 1).sum() >= 1 and (df["senal"] == -1).sum() == 0
+    df = motor.indicadores(serie(precios))
+    r = motor.simular({"SOLUSDT": df}, {}, "1h", "fija", "2021-12-01", "2022-03-01",
+                      regimen=lambda lado, t: False)
+    assert not r.operaciones and r.omitidas_regimen > 0
+    r1 = motor.simular({"SOLUSDT": df}, {}, "1h", "fija", "2021-12-01", "2022-03-01", riesgo_usd=1.0)
+    assert r1.operaciones and all(o["pnl"] > -1.3 for o in r1.operaciones)

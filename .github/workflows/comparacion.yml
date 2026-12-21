@@ -33,23 +33,27 @@ jobs:
         with:
           path: datos
           key: datos-binance-2021-05-2026-11-v1
+      - name: Guardar datos reservados entre corridas
+        uses: actions/cache@v4
+        with:
+          path: datos_reserva
+          key: datos-reserva-2021-05-2026-11-v1
       - name: Bajar velas y financiacion del archivo publico de Binance
         working-directory: investigacion
-        run: python descargar_datos.py --desde 2021-05 --hasta 2026-11 --salida ../datos
-      - name: Correr la comparacion
+        run: |
+          python descargar_datos.py --desde 2021-05 --hasta 2026-11 --salida ../datos
+          python descargar_datos.py --desde 2021-05 --hasta 2026-11 --salida ../datos_reserva --grupo reserva
+      - name: Correr la ronda 2 con el registro de todas las variantes
         working-directory: investigacion
-        run: python comparar.py --datos ../datos --salida ../resultados
-      - name: Verificar cada operacion contra las reglas
-        working-directory: investigacion
-        run: python verificar.py --resultados ../resultados
+        run: python experimentos.py --datos ../datos --reserva ../datos_reserva --salida ../resultados2
       - name: Resumen
         if: always()
         run: |
-          if [ -f resultados/reporte.md ]; then
-            { echo '```'; cat resultados/reporte.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f resultados2/resumen.json ]; then
+            { echo '```'; cat resultados2/resumen.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: resultados-comparacion
-          path: resultados
+          name: resultados-ronda2
+          path: resultados2

@@ -42,10 +42,10 @@ def cargar(datos_dir: str, tf: str):
     return datos, fin
 
 
-def hacer_correlacion(datos_dir):
+def hacer_correlacion(datos_dir, pares=None):
     """Correlacion de retornos diarios de los ultimos N dias, solo con dias ya cerrados."""
     cierres = {}
-    for p in C.PARES:
+    for p in (pares or C.PARES):
         ruta = os.path.join(datos_dir, f"{p}_1d.csv.gz")
         if os.path.exists(ruta):
             d = pd.read_csv(ruta)

@@ -25,7 +25,9 @@ TF_MS = {"30m": 30 * 60_000, "1h": 3_600_000, "2h": 7_200_000, "4h": 14_400_000,
          "6h": 21_600_000, "1d": 86_400_000}
 
 
-def indicadores(df: pd.DataFrame) -> pd.DataFrame:
+def indicadores(df: pd.DataFrame, familia: str = "cruce", param: int | None = None) -> pd.DataFrame:
+    """familia: 'cruce' (EMA 20 y 50 a favor de la 200), 'ruptura' (nuevo maximo o minimo de
+    param velas a favor de la 200) o 'momento' (cambia el signo del retorno de param velas)."""
     df = df.copy()
     df["ema_r"] = df["close"].ewm(span=C.EMA_RAPIDA, adjust=False).mean()
     df["ema_l"] = df["close"].ewm(span=C.EMA_LENTA, adjust=False).mean()
@@ -39,8 +41,23 @@ def indicadores(df: pd.DataFrame) -> pd.DataFrame:
     cruce_abajo = ~arriba & arriba.shift(1, fill_value=False)
     listo = np.arange(len(df)) >= C.EMA_TENDENCIA  # sin senales hasta tener 200 velas
     df["senal"] = 0
-    df.loc[cruce_arriba & (df["close"] > df["ema_t"]) & listo, "senal"] = 1
-    df.loc[cruce_abajo & (df["close"] < df["ema_t"]) & listo, "senal"] = -1
+    if familia == "cruce":
+        df.loc[cruce_arriba & (df["close"] > df["ema_t"]) & listo, "senal"] = 1
+        df.loc[cruce_abajo & (df["close"] < df["ema_t"]) & listo, "senal"] = -1
+    elif familia == "ruptura":
+        n = param or 20
+        tope = df["close"].shift(1).rolling(n).max()
+        piso = df["close"].shift(1).rolling(n).min()
+        df.loc[(df["close"] > tope) & (df["close"] > df["ema_t"]) & listo, "senal"] = 1
+        df.loc[(df["close"] < piso) & (df["close"] < df["ema_t"]) & listo, "senal"] = -1
+    elif familia == "momento":
+        n = param or 30
+        signo = np.sign(df["close"] / df["close"].shift(n) - 1)
+        cambio = signo != signo.shift(1)
+        df.loc[cambio & (signo > 0) & listo, "senal"] = 1
+        df.loc[cambio & (signo < 0) & listo, "senal"] = -1
+    else:
+        raise ValueError(familia)
     # senal para sumar una segunda entrada: nuevo maximo (o minimo) de 20 velas a favor de la tendencia
     maxi = df["close"].shift(1).rolling(C.RUPTURA_VELAS).max()
     mini = df["close"].shift(1).rolling(C.RUPTURA_VELAS).min()
@@ -80,6 +97,7 @@ class Resultado:
     omitidas_margen: int = 0
     omitidas_financiacion: int = 0
     omitidas_correlacion: int = 0
+    omitidas_regimen: int = 0
     fecha_revision: str | None = None
     saldo_en_revision: float | None = None
     fecha_corte: str | None = None
@@ -94,7 +112,8 @@ def _reglas_par(mmr: float) -> riesgo.Reglas:
 def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str,
             mmr: dict | None = None, max_apal: dict | None = None,
             saldo_inicial: float | None = None, segunda: bool = False,
-            correlacion=None) -> Resultado:
+            correlacion=None, riesgo_usd: float | None = None, regimen=None,
+            max_posiciones: int | None = None, sigue_atr: float | None = None) -> Resultado:
     """datos: par -> DataFrame con indicadores; fin: par -> DataFrame calc_time, rate."""
     mmr = mmr or {}
     max_apal = max_apal or {}
@@ -104,6 +123,9 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
     t0 = int(pd.Timestamp(desde, tz="UTC").timestamp() * 1000)
     t1 = int(pd.Timestamp(hasta, tz="UTC").timestamp() * 1000)
     paso = TF_MS[tf]
+    riesgo_op = C.RIESGO_USD if riesgo_usd is None else riesgo_usd
+    max_pos = C.MAX_POSICIONES if max_posiciones is None else max_posiciones
+    dist_sigue = C.SIGUE_ATR if sigue_atr is None else sigue_atr
 
     # Indices por tiempo para cada par
     tablas = {}
@@ -168,7 +190,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                 cortado = True
                 res.fecha_corte = d_hoy
             candidatas = []
-            if estado in ("ok", "revision") and len(abiertas) < C.MAX_POSICIONES:
+            if estado in ("ok", "revision") and len(abiertas) < max_pos:
                 for par, tb in tablas.items():
                     if espera.get(par, -1) > i:
                         continue
@@ -195,9 +217,13 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                     candidatas.append((tb["quote_volume"][kp], par, clave, fila_prev))
             candidatas.sort(key=lambda x: (-x[0], x[2]))
             for _, par, clave, fp in candidatas:
-                if len(abiertas) >= C.MAX_POSICIONES:
+                if len(abiertas) >= max_pos:
                     break
                 lado = int(fp["senal"])
+                # filtro de mercado: solo a favor de la tendencia diaria de BTC
+                if regimen is not None and not regimen(lado, t):
+                    res.omitidas_regimen += 1
+                    continue
                 # financiacion cara: no se entra si la ultima tasa conocida cobra mucho en este sentido
                 if par in fin_arr:
                     ct, rt = fin_arr[par]
@@ -220,7 +246,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
                 techo = min(C.TECHO_APALANCAMIENTO, max_apal.get(par, C.TECHO_APALANCAMIENTO))
                 apal = riesgo.elegir_apalancamiento(dist, techo, rp)
                 # riesgo total por moneda: la primera con stop en entrada aporta solo sus costos
-                riesgo_libre = C.RIESGO_USD
+                riesgo_libre = riesgo_op
                 if clave != par:
                     pr = abiertas[par]
                     riesgo_libre -= max(0.0, (pr.entrada - pr.stop) * pr.lado * pr.cantidad
@@ -297,7 +323,7 @@ def simular(datos: dict, fin: dict, tf: str, salida: str, desde: str, hasta: str
             # actualizar el stop que sigue, solo a favor, con la vela ya cerrada
             pos.extremo = max(pos.extremo, h) if lado == 1 else min(pos.extremo, l)
             if salida == "sigue" or (salida == "mitad" and pos.mitad_hecha):
-                nuevo = pos.extremo - lado * C.SIGUE_ATR * atr
+                nuevo = pos.extremo - lado * dist_sigue * atr
                 if (nuevo - pos.stop) * lado > 0:
                     pos.stop = nuevo
 

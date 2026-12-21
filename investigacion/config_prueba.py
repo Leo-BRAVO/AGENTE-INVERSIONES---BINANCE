@@ -58,3 +58,20 @@ RUPTURA_VELAS = 20
 # el resto 5 es supuesto. El reporte muestra cuantas operaciones quedaron bajo 20.
 NOCIONAL_MINIMO = {"BTCUSDT": 100.0, "ETHUSDT": 20.0}
 NOCIONAL_MINIMO_DEFECTO = 5.0
+
+
+# ---------------- Ronda 2 (fijada el 21-12-2026, antes de correrla) ----------------
+# Pares reservados: NO se usan para elegir ni para ajustar nada. Solo se miran una vez, al final,
+# para la unica candidata que pase la validacion 2026. Todos listados en futuros antes de 2022.
+PARES_RESERVA = [
+    "EOSUSDT", "ALGOUSDT", "VETUSDT", "THETAUSDT", "XTZUSDT", "SANDUSDT", "MANAUSDT",
+    "AXSUSDT", "GALAUSDT", "CRVUSDT", "EGLDUSDT", "ICPUSDT", "CHZUSDT", "GRTUSDT",
+    "SNXUSDT", "MKRUSDT", "ZECUSDT", "DASHUSDT", "COMPUSDT", "KSMUSDT",
+]
+TRAMO_RESERVA = ("2022-01-01", "2026-12-01")
+
+# Criterio para pasar (todas): validacion 2026 con ganancia neta, peor caida menor a 12 dolares,
+# y Sharpe deflactado de al menos 0,95 contando todas las variantes probadas desde la ronda 1.
+# Si pasa, se mira una sola vez en los pares reservados: ganancia neta y caida menor a 12.
+DSR_MINIMO = 0.95
+CAIDA_MAXIMA_USD = 12.0

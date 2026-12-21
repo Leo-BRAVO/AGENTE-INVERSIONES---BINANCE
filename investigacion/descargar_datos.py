@@ -13,7 +13,8 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
-from config_prueba import PARES, TEMPORALIDADES
+import config_prueba as C
+from config_prueba import TEMPORALIDADES
 
 BASE = "https://data.binance.vision/data/futures/um/monthly"
 COLS_VELAS = ["open_time", "open", "high", "low", "close", "volume", "close_time",
@@ -91,7 +92,9 @@ def main():
     ap.add_argument("--desde", default="2021-05")
     ap.add_argument("--hasta", default="2026-11")
     ap.add_argument("--salida", default="datos")
+    ap.add_argument("--grupo", default="prueba", choices=["prueba", "reserva"])
     a = ap.parse_args()
+    PARES = C.PARES if a.grupo == "prueba" else C.PARES_RESERVA
     os.makedirs(a.salida, exist_ok=True)
     lm = meses(a.desde, a.hasta)
 
