@@ -18,8 +18,8 @@ Etapa 1, solo simulado. Crear la cuenta, poner la tarjeta y aceptar los término
 
 1. Menú **Compute > Instances > Create instance**.
 2. Imagen: **Ubuntu 24.04** (la de Canonical, versión para ARM / aarch64).
-3. Forma: **VM.Standard.A1.Flex** con **1 OCPU y 6 GB de RAM**. El límite gratis es 2 OCPU y 12 GB en total ([Oracle](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm)); no lo pases.
-4. Si sale "Out of host capacity", prueba otra zona de disponibilidad o reintenta más tarde, varias veces si hace falta. **No bajes a la forma VM.Standard.E2.1.Micro**: tiene 1 GB de RAM y Freqtrade pide al menos 2 GB.
+3. Forma: **VM.Standard.A1.Flex** con **2 OCPU y 12 GB de RAM**, que es todo el límite gratis ([Oracle](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm)); no lo pases. Freqtrade recomienda como mínimo 2 GB de RAM y 2 núcleos ([Freqtrade](https://www.freqtrade.io/en/stable/#hardware-requirements)).
+4. Si sale "Out of host capacity", prueba otra zona de disponibilidad o reintenta más tarde, varias veces si hace falta. **No bajes a la forma VM.Standard.E2.1.Micro**: tiene 1 GB de RAM, por debajo de lo que recomienda Freqtrade.
 5. Descarga la llave SSH que te ofrece y guárdala.
 6. Anota la **IP pública** de la máquina.
 
