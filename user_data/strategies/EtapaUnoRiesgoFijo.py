@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 
 import talib.abstract as ta
+import pandas as pd
 from pandas import DataFrame
 
 from freqtrade.persistence import Trade
@@ -165,7 +166,9 @@ class EtapaUnoRiesgoFijo(IStrategy):
         df, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
         if df is None or df.empty:
             return None
-        previas = df.loc[df["date"] < trade.open_date_utc]
+        # la vela de la senal es la ultima cerrada antes de la vela en que se entro
+        vela_entrada = pd.Timestamp(trade.open_date_utc).floor(self.timeframe)
+        previas = df.loc[df["date"] < vela_entrada]
         return None if previas.empty else previas.iloc[-1]
 
     def custom_stoploss(self, pair, trade: Trade, current_time, current_rate, current_profit,
